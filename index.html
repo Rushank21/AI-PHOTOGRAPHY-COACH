@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LensMentor AI — Personal Photography Coach</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:p-3 focus:bg-amber-400 focus:text-slate-950 font-bold">
+    Skip to main content
+  </a>
+
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur">
+    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+      <h1 class="text-xl font-bold tracking-tight text-amber-400">LensMentor AI</h1>
+      <span class="text-xs uppercase tracking-wider text-slate-400">Personal Photography Coach</span>
+    </div>
+  </header>
+
+  <main id="main-content" class="flex-1 max-w-4xl w-full mx-auto px-4 py-8 space-y-8">
+    <section aria-labelledby="upload-heading" class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+      <h2 id="upload-heading" class="text-lg font-semibold mb-1">Upload a Photo for Critique</h2>
+      <p class="text-sm text-slate-400 mb-5">Get actionable coaching on composition, lighting, focus, and camera settings.</p>
+
+      <form id="critique-form" class="space-y-4">
+        <div>
+          <label for="photo-input" class="block text-sm font-medium text-slate-200 mb-1">
+            Select Photo (JPEG, PNG, or WebP, max 10MB)
+          </label>
+          <input
+            id="photo-input"
+            name="photo"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            required
+            class="block w-full text-sm text-slate-300 file:mr-4 file:py-2.5 file:px-4 file:rounded-lg file:border-0 file:font-semibold file:bg-amber-400 file:text-slate-950 hover:file:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-400 rounded-lg border border-slate-700 bg-slate-950"
+          />
+        </div>
+
+        <div id="preview-container" class="hidden">
+          <img id="image-preview" alt="Preview of your uploaded photograph" class="max-h-72 rounded-xl border border-slate-700 object-contain mx-auto" />
+        </div>
+
+        <div>
+          <label for="goal-input" class="block text-sm font-medium text-slate-200 mb-1">
+            What were you trying to capture? (Optional)
+          </label>
+          <input
+            id="goal-input"
+            name="goal"
+            type="text"
+            maxlength="200"
+            placeholder="e.g., Golden hour street portrait, blurred background..."
+            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-400"
+          />
+        </div>
+
+        <button
+          id="submit-btn"
+          type="submit"
+          class="w-full py-3 px-5 rounded-xl font-semibold bg-amber-400 text-slate-950 hover:bg-amber-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900 focus:ring-amber-400 transition disabled:opacity-50"
+        >
+          Analyze My Shot
+        </button>
+      </form>
+    </section>
+
+    <div id="status-region" role="status" aria-live="polite" class="text-center text-sm text-amber-300 font-medium hidden"></div>
+
+    <section id="results-section" aria-labelledby="results-heading" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div>
+          <h2 id="results-heading" class="text-lg font-semibold text-white">Coach's Feedback</h2>
+          <p id="summary-text" class="text-sm text-slate-300 mt-1"></p>
+        </div>
+        <div class="text-right">
+          <span class="text-xs uppercase text-slate-400 block">Score</span>
+          <span id="score-badge" class="text-3xl font-extrabold text-amber-400">--</span>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-emerald-400 mb-2">What Works Well</h3>
+        <ul id="strengths-list" class="list-disc list-inside space-y-1 text-sm text-slate-200"></ul>
+      </div>
+
+      <div>
+        <h3 class="text-sm font-semibold uppercase tracking-wider text-amber-400 mb-3">Actionable Next Steps</h3>
+        <div id="improvements-list" class="space-y-3"></div>
+      </div>
+
+      <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Recommended Camera / Phone Settings</h3>
+        <p id="settings-text" class="text-sm text-slate-200 font-mono"></p>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("critique-form");
+    const photoInput = document.getElementById("photo-input");
+    const previewContainer = document.getElementById("preview-container");
+    const imagePreview = document.getElementById("image-preview");
+    const statusRegion = document.getElementById("status-region");
+    const resultsSection = document.getElementById("results-section");
+    const submitBtn = document.getElementById("submit-btn");
+
+    photoInput.addEventListener("change", () => {
+      const file = photoInput.files[0];
+      if (file) {
+        imagePreview.src = URL.createObjectURL(file);
+        previewContainer.classList.remove("hidden");
+      }
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      resultsSection.classList.add("hidden");
+      statusRegion.textContent = "Analyzing lighting, composition, and focus...";
+      statusRegion.classList.remove("hidden");
+
+      try {
+        const formData = new FormData(form);
+        const res = await fetch("/api/critique", { method: "POST", body: formData });
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || "Analysis failed.");
+
+        document.getElementById("score-badge").textContent = `${data.overall_score}/100`;
+        document.getElementById("summary-text").textContent = data.summary;
+        document.getElementById("settings-text").textContent = data.recommended_settings;
+
+        const strengthsList = document.getElementById("strengths-list");
+        strengthsList.innerHTML = "";
+        data.strengths.forEach((s) => {
+          const li = document.createElement("li");
+          li.textContent = s;
+          strengthsList.appendChild(li);
+        });
+
+        const impList = document.getElementById("improvements-list");
+        impList.innerHTML = "";
+        data.improvements.forEach((item) => {
+          const card = document.createElement("div");
+          card.className = "bg-slate-950 border border-slate-800 rounded-xl p-4";
+          card.innerHTML = `
+            <span class="text-xs font-bold uppercase text-amber-400">${item.category}</span>
+            <p class="text-sm text-slate-300 mt-1"><strong>Observation:</strong> ${item.issue}</p>
+            <p class="text-sm text-emerald-300 mt-1"><strong>Try this:</strong> ${item.actionable_tip}</p>
+          `;
+          impList.appendChild(card);
+        });
+
+        statusRegion.classList.add("hidden");
+        resultsSection.classList.remove("hidden");
+      } catch (err) {
+        statusRegion.textContent = `Error: ${err.message}`;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
